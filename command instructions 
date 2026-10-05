@@ -1,0 +1,21 @@
+# Create file
+nano scanner.py
+# Paste code → Ctrl+O → Enter → Ctrl+X
+
+# Basic scan
+python3 scanner.py -t 192.168.1.1
+
+# Custom ports
+python3 scanner.py -t 192.168.1.1 -p 1-500
+
+# With banner grabbing
+python3 scanner.py -t 192.168.1.1 --banner
+
+# Full scan all ports
+python3 scanner.py -t 192.168.1.1 --full
+
+# Save report
+python3 scanner.py -t 192.168.1.1 --output report.txt
+
+# JSON report
+python3 scanner.py -t 192.168.1.1 --output report.json --format json
