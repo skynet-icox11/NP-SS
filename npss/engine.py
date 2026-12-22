@@ -1,6 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 from .validation import parse_ports, validate_target
+from .assessment import assess
 
 SERVICE_NAMES = {21:'FTP',22:'SSH',23:'Telnet',25:'SMTP',53:'DNS',80:'HTTP',110:'POP3',111:'RPCBind',135:'MSRPC',139:'NetBIOS',143:'IMAP',389:'LDAP',443:'HTTPS',445:'SMB',465:'SMTPS',587:'SMTP Submission',636:'LDAPS',993:'IMAPS',995:'POP3S',1433:'MS SQL',1521:'Oracle',2049:'NFS',3306:'MySQL',3389:'RDP',5432:'PostgreSQL',5900:'VNC',5985:'WinRM-HTTP',5986:'WinRM-HTTPS',6379:'Redis',8080:'HTTP-Alt',8443:'HTTPS-Alt',9200:'Elasticsearch',3268:'AD Global Catalog',27017:'MongoDB'}
 HTTP_PORTS = {80,8000,8008,8080,8888}
@@ -38,4 +39,4 @@ async def scan(target, port_spec='1-1024', timeout=0.8, concurrency=100, grab_ba
     sem=asyncio.Semaphore(concurrency)
     probes=await asyncio.gather(*[_probe(ip,p,timeout,sem,grab_banner) for p in ports])
     opened=[p for p in probes if p['state']=='open']
-    return {'target':target,'resolved_ip':ip,'started_at':datetime.now(timezone.utc).isoformat(),'ports_checked':len(ports),'open_count':len(opened),'open_ports':sorted(opened,key=lambda x:x['port']),'ad_related_ports':sorted({p['port'] for p in opened if p['port'] in AD_PORTS}),'notes':['An open port is an observation, not proof of a vulnerability.','AD-related ports are indicators only; validate host role independently.']}
+    return {'target':target,'resolved_ip':ip,'started_at':datetime.now(timezone.utc).isoformat(),'ports_checked':len(ports),'open_count':len(opened),'open_ports':sorted(opened,key=lambda x:x['port']),'ad_related_ports':sorted({p['port'] for p in opened if p['port'] in AD_PORTS}),'exposure_review':assess(opened),'notes':['An open port is an observation, not proof of a vulnerability.','AD-related ports are indicators only; validate host role independently.']}
