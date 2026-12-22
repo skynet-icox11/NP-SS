@@ -15,7 +15,7 @@ async def _probe(host, port, timeout, sem, grab_banner):
             if grab_banner:
                 try:
                     if port in HTTP_PORTS:
-                        writer.write(b'HEAD / HTTP/1.0\\r\\nHost: scanner.local\\r\\nConnection: close\\r\\n\\r\\n')
+                        writer.write(b'HEAD / HTTP/1.0\r\nHost: scanner.local\r\nConnection: close\r\n\r\n')
                         await writer.drain()
                     data = await asyncio.wait_for(reader.read(512), min(timeout, 1.5))
                     banner = data.decode('utf-8', errors='replace').strip()[:180] or None
@@ -27,19 +27,15 @@ async def _probe(host, port, timeout, sem, grab_banner):
         finally:
             if writer is not None:
                 writer.close()
-                try:
-                    await writer.wait_closed()
-                except OSError:
-                    pass
+                try: await writer.wait_closed()
+                except OSError: pass
 
 async def scan(target, port_spec='1-1024', timeout=0.8, concurrency=100, grab_banner=False):
-    if not 0.2 <= timeout <= 5:
-        raise ValueError('Timeout must be between 0.2 and 5 seconds.')
-    if not 1 <= concurrency <= 250:
-        raise ValueError('Concurrency must be between 1 and 250.')
-    ip = validate_target(target)
-    ports = parse_ports(port_spec)
-    sem = asyncio.Semaphore(concurrency)
-    probes = await asyncio.gather(*[_probe(ip,p,timeout,sem,grab_banner) for p in ports])
-    opened = [p for p in probes if p['state'] == 'open']
+    if not 0.2 <= timeout <= 5: raise ValueError('Timeout must be between 0.2 and 5 seconds.')
+    if not 1 <= concurrency <= 250: raise ValueError('Concurrency must be between 1 and 250.')
+    ip=validate_target(target)
+    ports=parse_ports(port_spec)
+    sem=asyncio.Semaphore(concurrency)
+    probes=await asyncio.gather(*[_probe(ip,p,timeout,sem,grab_banner) for p in ports])
+    opened=[p for p in probes if p['state']=='open']
     return {'target':target,'resolved_ip':ip,'started_at':datetime.now(timezone.utc).isoformat(),'ports_checked':len(ports),'open_count':len(opened),'open_ports':sorted(opened,key=lambda x:x['port']),'ad_related_ports':sorted({p['port'] for p in opened if p['port'] in AD_PORTS}),'notes':['An open port is an observation, not proof of a vulnerability.','AD-related ports are indicators only; validate host role independently.']}
