@@ -1,240 +1,59 @@
-# NP-SS
-#!/usr/bin/env python3
-# ================================================
-# R3coon Phant0m — Network Port & Service Scanner
-# Author: Arslan Nasir | github.com/skynet-icox11
-# ================================================
+# NP-SS — Network Port & Service Scanner
 
-import socket
-import argparse
-import json
-import sys
-import threading
-from datetime import datetime
-from concurrent.futures import ThreadPoolExecutor, as_completed
+**Development build 2.0** · Python engine · CLI · Local browser interface · Ephemeral scan results
 
-# ── Common ports & services ──────────────────────
-COMMON_SERVICES = {
-    21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP",
-    53: "DNS", 80: "HTTP", 110: "POP3", 111: "RPCBind",
-    135: "MSRPC", 139: "NetBIOS", 143: "IMAP",
-    443: "HTTPS", 445: "SMB", 512: "Rexec",
-    513: "Rlogin", 514: "Rsh", 587: "SMTP-TLS",
-    993: "IMAPS", 995: "POP3S", 1080: "SOCKS",
-    1433: "MSSQL", 1521: "Oracle", 2049: "NFS",
-    3306: "MySQL", 3389: "RDP", 5432: "PostgreSQL",
-    5900: "VNC", 6379: "Redis", 8080: "HTTP-Alt",
-    8443: "HTTPS-Alt", 9200: "Elasticsearch",
-    27017: "MongoDB"
-}
+NP-SS is a learning and assessment tool for network owners and authorized penetration testers. It performs TCP connect scans, labels common service ports, optionally reads short service responses, and highlights ports commonly associated with Windows/Active Directory infrastructure.
 
-results = []
-lock = threading.Lock()
+> **Authorization required.** Scan only systems and ports that you own or have explicit written permission to assess. An open port is not proof of a vulnerability.
 
-# ── Banner ────────────────────────────────────────
-def banner():
-    print("""
-\033[91m
- ██████╗ ██████╗  ██████╗ ██████╗ ███╗   ██╗
- ██╔══██╗╚════██╗██╔════╝██╔═══██╗████╗  ██║
- ██████╔╝ █████╔╝██║     ██║   ██║██╔██╗ ██║
- ██╔══██╗ ╚═══██╗██║     ██║   ██║██║╚██╗██║
- ██║  ██║██████╔╝╚██████╗╚██████╔╝██║ ╚████║
- ╚═╝  ╚═╝╚═════╝  ╚═════╝ ╚═════╝╚═╝  ╚═══╝
-\033[0m
-\033[93m  R3coon Phant0m — Port & Service Scanner
-  Author : Arslan Nasir
-  GitHub : github.com/skynet-icox11\033[0m
-""")
+## Current features
+- TCP connect scanning with configurable ports, timeout, and concurrency.
+- IPv4/IPv6 literals and hostname resolution.
+- Common service-name hints (not definitive service/version detection).
+- Optional short response collection; HTTP HEAD requests are limited to common HTTP ports.
+- AD-related port indicators, not automatic domain-controller identification.
+- CLI and local browser UI using the same engine.
+- No database, scan history, report export, or persistent scan-result files.
+- GUI binds to 127.0.0.1 only.
 
-# ── Resolve hostname ──────────────────────────────
-def resolve_target(target):
-    try:
-        ip = socket.gethostbyname(target)
-        return ip
-    except socket.gaierror:
-        print(f"\033[91m[!] Could not resolve {target}\033[0m")
-        sys.exit(1)
+## Setup
+Python 3.10+ recommended.
 
-# ── Grab banner from open port ────────────────────
-def grab_banner(ip, port):
-    try:
-        s = socket.socket()
-        s.settimeout(2)
-        s.connect((ip, port))
-        s.send(b"HEAD / HTTP/1.0\r\n\r\n")
-        banner = s.recv(1024).decode(errors="ignore").strip()
-        s.close()
-        return banner[:100] if banner else None
-    except Exception:
-        return None
+```bash
+python -m venv .venv
+# Linux / Kali: source .venv/bin/activate
+# Windows PowerShell: .venv\\Scripts\\Activate.ps1
+pip install -r requirements.txt
+```
 
-# ── Scan a single port ────────────────────────────
-def scan_port(ip, port, grab):
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(1)
-        result = s.connect_ex((ip, port))
-        s.close()
+### GUI
+```bash
+python main.py gui
+```
+Open http://127.0.0.1:8765.
 
-        if result == 0:
-            service = COMMON_SERVICES.get(port, "Unknown")
-            try:
-                service = socket.getservbyport(port)
-            except Exception:
-                pass
+### CLI
+```bash
+python main.py cli --target 127.0.0.1 --ports 22,80,443 --yes-authorized
+python main.py cli --target 192.168.1.10 --ports 1-1024 --banner --yes-authorized
+```
+`--yes-authorized` is operator confirmation, not technical proof of permission.
 
-            banner_txt = grab_banner(ip, port) if grab else None
+### Tests
+```bash
+pytest -q
+```
 
-            with lock:
-                results.append({
-                    "port": port,
-                    "state": "OPEN",
-                    "service": service,
-                    "banner": banner_txt
-                })
+## Privacy and limitations
+Results are returned to the active CLI process or browser tab and are not written by NP-SS to a database or report file. This is application-level non-persistence, not forensic RAM erasure: swap, crash dumps, browser memory, terminal scrollback, and external network telemetry may retain artifacts outside the application's control. No export function is included.
 
-            # Print live result
-            b = f" | {banner_txt[:60]}" if banner_txt else ""
-            print(f"  \033[92m[OPEN]\033[0m  "
-                  f"Port {port:<6} | {service:<15}{b}")
-    except Exception:
-        pass
+This build scans TCP only. UDP, authenticated AD enumeration, comprehensive service/version detection, TLS analysis, topology discovery, exploit validation, and automated remediation are not implemented. Port labels are conventions, not proof of a service or vulnerability.
 
-# ── Parse port range ──────────────────────────────
-def parse_ports(port_str):
-    ports = []
-    for part in port_str.split(","):
-        if "-" in part:
-            start, end = part.split("-")
-            ports.extend(range(int(start), int(end) + 1))
-        else:
-            ports.append(int(part))
-    return ports
+## Layout
+`main.py` launcher · `npss/engine.py` scanner · `npss/validation.py` validation · `npss/cli.py` CLI · `npss/api.py` local API · `web/` interface · `tests/` tests.
 
-# ── OS fingerprint (basic TTL) ────────────────────
-def os_hint(ip):
-    try:
-        import subprocess
-        out = subprocess.run(
-            ["ping", "-c", "1", "-W", "1", ip],
-            capture_output=True, text=True
-        )
-        if "ttl=64" in out.stdout.lower():
-            return "Linux / Unix"
-        elif "ttl=128" in out.stdout.lower():
-            return "Windows"
-        elif "ttl=255" in out.stdout.lower():
-            return "Network Device / Router"
-        return "Unknown"
-    except Exception:
-        return "Unknown"
+## Roadmap
+UDP probes with uncertainty states; protocol-aware fingerprints; TLS metadata; AD inventory integrations; evidence-based remediation guidance; expanded tests; packaging and accessibility.
 
-# ── Save report ───────────────────────────────────
-def save_report(data, output, fmt):
-    if fmt == "json":
-        with open(output, "w") as f:
-            json.dump(data, f, indent=4)
-    else:
-        with open(output, "w") as f:
-            f.write("=" * 50 + "\n")
-            f.write("R3coon Phant0m — Scan Report\n")
-            f.write("=" * 50 + "\n")
-            f.write(f"Target : {data['target']}\n")
-            f.write(f"IP     : {data['ip']}\n")
-            f.write(f"Time   : {data['scan_time']}\n")
-            f.write(f"OS Hint: {data['os_hint']}\n\n")
-            f.write(f"{'PORT':<8}{'STATE':<8}"
-                    f"{'SERVICE':<15}BANNER\n")
-            f.write("-" * 50 + "\n")
-            for r in data["open_ports"]:
-                b = r["banner"] or ""
-                f.write(
-                    f"{r['port']:<8}{r['state']:<8}"
-                    f"{r['service']:<15}{b}\n"
-                )
-    print(f"\n\033[93m[*] Report saved → {output}\033[0m")
-
-# ── Main ──────────────────────────────────────────
-def main():
-    banner()
-
-    parser = argparse.ArgumentParser(
-        description="R3coon Phant0m — Port & Service Scanner"
-    )
-    parser.add_argument("-t", "--target",
-                        required=True,
-                        help="Target IP or hostname")
-    parser.add_argument("-p", "--ports",
-                        default="1-1024",
-                        help="Port range e.g. 1-1000 or 22,80,443")
-    parser.add_argument("--full",
-                        action="store_true",
-                        help="Scan all 65535 ports")
-    parser.add_argument("--banner",
-                        action="store_true",
-                        help="Grab service banners")
-    parser.add_argument("--threads",
-                        type=int, default=100,
-                        help="Number of threads (default 100)")
-    parser.add_argument("--output",
-                        help="Save report e.g. report.txt")
-    parser.add_argument("--format",
-                        choices=["txt", "json"],
-                        default="txt",
-                        help="Output format")
-
-    args = parser.parse_args()
-
-    # ── Authorization gate ─────────────────────────
-    print("\033[93m[!] AUTHORIZATION CHECK\033[0m")
-    print(f"    Target : {args.target}")
-    confirm = input(
-        "    Do you have permission to scan this target? [y/N]: "
-    )
-    if confirm.lower() != "y":
-        print("\033[91m[!] Scan aborted — No authorization\033[0m")
-        sys.exit(0)
-
-    ip = resolve_target(args.target)
-    ports = list(range(1, 65536)) if args.full \
-        else parse_ports(args.ports)
-
-    print(f"\n\033[93m[*] Target  : {args.target} ({ip})")
-    print(f"[*] Ports   : {len(ports)} ports")
-    print(f"[*] Threads : {args.threads}")
-    print(f"[*] Started : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"[*] OS Hint : {os_hint(ip)}\033[0m\n")
-    print("-" * 50)
-
-    # ── Scan ───────────────────────────────────────
-    with ThreadPoolExecutor(max_workers=args.threads) as ex:
-        futures = [
-            ex.submit(scan_port, ip, port, args.banner)
-            for port in ports
-        ]
-        for f in as_completed(futures):
-            pass
-
-    # ── Summary ────────────────────────────────────
-    open_ports = sorted(results, key=lambda x: x["port"])
-    print("\n" + "=" * 50)
-    print(f"\033[92m[✓] Scan complete — "
-          f"{len(open_ports)} open port(s) found\033[0m")
-    print("=" * 50)
-
-    # ── Save report ────────────────────────────────
-    if args.output:
-        report = {
-            "target": args.target,
-            "ip": ip,
-            "scan_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "os_hint": os_hint(ip),
-            "open_ports": open_ports
-        }
-        save_report(report, args.output, args.format)
-
-
-if __name__ == "__main__":
-    main()
-
+## License
+No license has been selected. Standard copyright applies; do not assume redistribution rights.
