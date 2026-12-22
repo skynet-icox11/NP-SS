@@ -1,0 +1,1 @@
+"""NP-SS scanner package."""
