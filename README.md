@@ -12,6 +12,7 @@ NP-SS is a learning and assessment tool for network owners and authorized penetr
 - Common service-name hints (not definitive service/version detection).
 - Optional short response collection; HTTP HEAD requests are limited to common HTTP ports.
 - AD-related port indicators, not automatic domain-controller identification.
+- Evidence-led exposure review with severity labels and defensive remediation guidance for selected common services.
 - CLI and local browser UI using the same engine.
 - No database, scan history, report export, or persistent scan-result files.
 - GUI binds to 127.0.0.1 only.
