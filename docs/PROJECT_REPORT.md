@@ -7,7 +7,7 @@ NP-SS is a local-first network assessment utility for discovering reachable TCP 
 Organizations need visibility into network services reachable by users and adjacent systems. Unnecessary exposure expands attack surface; incomplete inventories complicate firewall review and remediation. NP-SS is a focused visibility aid, not a replacement for enterprise asset management, vulnerability management, or a full penetration test.
 
 ## 3. Current scope
-Implemented: TCP connect checks; input validation; bounded concurrency and timeouts; common service hints; optional short response reads; AD-related port indicators; CLI; local UI; application-level non-persistence.
+Implemented: TCP connect checks; input validation; bounded concurrency and timeouts; common service hints; optional short response reads; AD-related port indicators; selected evidence-led exposure advisories and remediation notes; CLI; local UI; application-level non-persistence.
 Not implemented: UDP scanning, authenticated directory enumeration, exploit validation, comprehensive service/version detection, TLS analysis, topology discovery, or automated remediation.
 
 ## 4. Methodology
