@@ -1,13 +1,15 @@
 import asyncio
 from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .engine import scan
+
 BASE=Path(__file__).resolve().parent.parent
 app=FastAPI(title='NP-SS Local Scanner',docs_url=None,redoc_url=None)
 app.mount('/assets',StaticFiles(directory=BASE/'web'),name='assets')
+
 class ScanRequest(BaseModel):
     target:str=Field(min_length=1,max_length=253)
     ports:str=Field(default='1-1024',max_length=1000)
@@ -15,14 +17,22 @@ class ScanRequest(BaseModel):
     concurrency:int=Field(default=100,ge=1,le=250)
     grab_banner:bool=False
     authorized:bool=False
+
 @app.middleware('http')
 async def local_only(request:Request,call_next):
-    host=request.headers.get('host','').split(':')[0].lower()
-    if host not in {'127.0.0.1','localhost','[::1]'}:
-        raise HTTPException(status_code=403,detail='Local browser requests only.')
-    return await call_next(request)
+    host=(request.url.hostname or '').lower()
+    if host not in {'127.0.0.1','localhost','::1'}:
+        return JSONResponse({'detail':'Local browser requests only.'},status_code=403)
+    response=await call_next(request)
+    response.headers['Cache-Control']='no-store, no-cache, must-revalidate'
+    response.headers['Pragma']='no-cache'
+    response.headers['X-Content-Type-Options']='nosniff'
+    response.headers['Referrer-Policy']='no-referrer'
+    return response
+
 @app.get('/')
-async def home(): return FileResponse(BASE/'web'/'index.html')
+async def home(): return FileResponse(BASE/'web'/'index.html',headers={'Cache-Control':'no-store'})
+
 @app.post('/api/scan')
 async def run_scan(payload:ScanRequest):
     if not payload.authorized: raise HTTPException(status_code=403,detail='Confirm authorization for this target.')
